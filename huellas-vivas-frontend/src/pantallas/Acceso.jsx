@@ -23,6 +23,7 @@ export default function Acceso() {
       const u = modoRegistro
         ? await registrar(form)
         : await iniciarSesion(form.correo, form.contrasena);
+      setForm((f) => ({ ...f, contrasena: '' })); // la contraseña no queda guardada en la página
       navigate(u.rol === 'Administrador' ? '/admin' : '/');
     } catch (err) {
       setError(mensajeDeError(err));
@@ -34,7 +35,7 @@ export default function Acceso() {
   return (
     <div className="card" style={{ maxWidth: '420px', margin: '40px auto' }}>
       <h2 style={{ marginBottom: '16px' }}>{modoRegistro ? 'Crear cuenta' : 'Iniciar sesión'}</h2>
-      <form onSubmit={enviar}>
+      <form onSubmit={enviar} method="post">
         {modoRegistro && (
           <>
             <input style={campo} name="rut" placeholder="RUT (12345678-5)" value={form.rut} onChange={cambiar} required />
@@ -42,8 +43,10 @@ export default function Acceso() {
             <input style={campo} name="telefono" placeholder="Teléfono (+56912345678)" value={form.telefono} onChange={cambiar} />
           </>
         )}
-        <input style={campo} type="email" name="correo" placeholder="Correo" value={form.correo} onChange={cambiar} required />
-        <input style={campo} type="password" name="contrasena" placeholder="Contraseña (mín. 8 caracteres)" value={form.contrasena} onChange={cambiar} required />
+        <input style={campo} type="email" name="correo" placeholder="Correo" autoComplete="email" value={form.correo} onChange={cambiar} required />
+        <input style={campo} type="password" name="contrasena" placeholder="Contraseña (mín. 8 caracteres)"
+          autoComplete={modoRegistro ? 'new-password' : 'current-password'} minLength={modoRegistro ? 8 : undefined}
+          value={form.contrasena} onChange={cambiar} required />
         {error && <p style={{ color: '#b91c1c', marginBottom: '12px', fontSize: '14px' }}>{error}</p>}
         <button className="btn-primary" style={{ width: '100%' }} disabled={enviando}>
           {enviando ? 'Enviando...' : modoRegistro ? 'Registrarme' : 'Entrar'}
