@@ -52,6 +52,7 @@ const solicitudes = [
 // Ejecuta bd/esquema.sql sentencia por sentencia (sin comentarios)
 async function crearTablas() {
   const texto = fs.readFileSync(path.join(__dirname, '..', 'bd', 'esquema.sql'), 'utf8')
+    .replace(/\r/g, '')
     .split('\n')
     .map((linea) => linea.replace(/--.*$/, ''))
     .join('\n');
