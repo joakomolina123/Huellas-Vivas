@@ -1,105 +1,100 @@
 # Huellas Vivas
 
 Plataforma web para la gestión y adopción de mascotas de refugios.
-Proyecto del curso de Bases de Datos (Ingeniería Civil en Informática) · Etapa 2.
+Proyecto del curso ICI324 Bases de Datos y Programación Web · Universidad de Valparaíso · Entrega final.
 
-**Equipo:** Máximo Torrijo · Joaquín Molina · Ignacio Jorquera
+**Equipo (Grupo 12):** Máximo Torrijo · Joaquín Molina · Ignacio Jorquera
 
-## Estado del proyecto
+**Sitio publicado:** _(pegar aquí la URL de Render)_
 
-| Parte | Estado |
-|---|---|
-| `backend/` API REST (Node.js + Express + MongoDB) | Lista para probar en local |
-| `frontend/` aplicación web (SPA) | Pendiente |
-| Despliegue en Render + MongoDB Atlas | Pendiente (URL pública: se completa al desplegar) |
+## Arquitectura
 
-## Tecnologías
+| Parte | Tecnología | Dónde corre | Qué guarda / hace |
+|---|---|---|---|
+| Frontend | React 19 + Vite + React Router + axios | Render (lo sirve el mismo Express) | Pantallas públicas y Panel del refugio |
+| Backend | Node.js + Express 5 | Render (Web Service) | API REST, JWT en cookie httpOnly, reglas de negocio |
+| BD relacional | MySQL (TiDB Cloud Starter) + mysql2 | TiDB Cloud | `ROL`, `USUARIO`, `SOLICITUD_ADOPCION`, `NOTIFICACION` |
+| BD no relacional | MongoDB Atlas + Mongoose | MongoDB Atlas (M0) | Colección `mascotas` (catálogo y claves de archivos) |
+| Servicio en la nube adicional | Cloudflare R2 + CDN (API S3) | Cloudflare | Fotos (WebP 400 y 1000 px) y videos de las mascotas |
+| Notificaciones por correo | Brevo (opcional) | Brevo | Aviso al adoptante cuando cambia su solicitud |
 
-Node.js · Express · MongoDB Atlas · Mongoose · JWT · bcryptjs · helmet · express-rate-limit · Render
+- El login verifica al usuario en **MySQL**; el token JWT viaja en una cookie `httpOnly` (no se ve desde JavaScript, ni en `localStorage`, ni en la URL, ni en las respuestas JSON).
+- **Todas las consultas SQL están enmascaradas**: los valores van en marcadores `?` (consultas preparadas de mysql2), nunca pegados al texto SQL.
+- Aprobar una adopción es una **transacción SQL** (`SELECT ... FOR UPDATE`, `UPDATE`, `INSERT`, `COMMIT/ROLLBACK`) que además cambia la mascota en MongoDB, con compensación si el `COMMIT` fallara.
 
-## Estructura del repositorio
+## Estructura
 
 ```
 huellas-vivas/
+├── package.json             scripts para Render: build (instala y compila) y start
 ├── backend/
-│   ├── configuracion/   variables.js (lee el .env) · baseDeDatos.js (conexión a MongoDB)
-│   ├── modelos/         Usuario · Mascota · Solicitud (cómo se guardan los datos)
-│   ├── controladores/   la lógica: sesion · mascotas · usuarios · solicitudes · reportes
-│   ├── rutas/           qué dirección llama a qué controlador (mismos nombres)
-│   ├── seguridad/       verificarSesion · verificarRol · limitarPeticiones · validarId
-│   ├── utilidades/      ErrorApp · manejoErrores · rut · validaciones · paginacion · respuestas · ocultarCampos
-│   ├── datos/           cargarDatos.js (datos iniciales de ejemplo)
-│   ├── aplicacion.js    configuración de Express
-│   ├── servidor.js      arranque del servidor
-│   ├── .env.example
-│   └── package.json
-├── frontend/            (próxima fase)
-└── README.md
+│   ├── bd/esquema.sql       tablas de MySQL (DDL)
+│   ├── configuracion/       variables.js · mysql.js (pool mysql2) · baseDeDatos.js (MongoDB)
+│   ├── modelos/             Usuario · Solicitud · Notificacion (MySQL) · Mascota (MongoDB)
+│   ├── controladores/       sesion · mascotas · usuarios · solicitudes · notificaciones · reportes
+│   ├── rutas/               mismas secciones que los controladores
+│   ├── seguridad/           verificarSesion · verificarRol · limitarPeticiones · validarId
+│   ├── servicios/           almacenamiento.js (Cloudflare R2) · correo.js (Brevo)
+│   ├── utilidades/          errores, validaciones, cookie de sesión, paginación, RUT
+│   ├── datos/cargarDatos.js crea las tablas y carga datos de ejemplo en ambas bases
+│   └── .env.example
+└── huellas-vivas-frontend/
+    └── src/                 conexion (api, archivos) · contexto (Sesion) · pantallas
 ```
 
 ## Ejecutar en local
 
-1. Requisitos: Node.js 18 o superior y una base en MongoDB Atlas (las transacciones necesitan un replica set; Atlas lo incluye).
-2. Instalar dependencias:
-   ```bash
-   cd backend
-   npm install
-   ```
-3. Crear el archivo `.env` copiando `.env.example` y completando `MONGODB_URI` y `JWT_SECRET`.
-4. Cargar datos iniciales de ejemplo (borra y recrea usuarios, mascotas y solicitudes):
-   ```bash
-   npm run cargar-datos
-   ```
-5. Iniciar la API:
-   ```bash
-   npm run dev      # recarga automática
-   npm start        # modo normal
-   ```
-6. Comprobar: abrir `http://localhost:3000/health`.
+Requisitos: Node.js 22, una base MySQL (TiDB Cloud), un clúster de MongoDB Atlas y, para las fotos, un bucket de Cloudflare R2.
+
+```bash
+# 1. Backend
+cd backend
+npm install
+cp .env.example .env        # y completar los valores
+npm run cargar-datos        # crea las tablas en MySQL y carga datos en ambas bases (BORRA lo anterior)
+npm run dev                 # API en http://localhost:3000  (revisar /health)
+
+# 2. Frontend (otra terminal)
+cd huellas-vivas-frontend
+npm install
+npm run dev                 # http://localhost:5173  (Vite reenvía /api al puerto 3000)
+```
+
+## Despliegue en Render (un solo Web Service)
+
+| Campo | Valor |
+|---|---|
+| Root Directory | _(vacío: raíz del repositorio)_ |
+| Build Command | `npm run build` |
+| Start Command | `npm start` |
+| Health Check Path | `/health` |
+| Variables | las mismas del `.env` con `NODE_ENV=production` |
 
 ## Variables de entorno
 
-| Variable | Descripción |
-|---|---|
-| `PORT` | Puerto local (en Render lo asigna la plataforma) |
-| `NODE_ENV` | `development` en local · `production` en Render |
-| `MONGODB_URI` | Cadena de conexión de MongoDB Atlas |
-| `JWT_SECRET` | Texto secreto (mín. 32 caracteres) para firmar los tokens |
-| `JWT_EXPIRES_IN` | Duración de la sesión (por defecto `8h`) |
-| `CORS_ORIGIN` | Dominio(s) del frontend permitidos, separados por coma |
-| `CLAVE_DE_PRUEBA` | Contraseña de los usuarios de prueba de la carga de datos |
+Ver `backend/.env.example`. Obligatorias: `MONGODB_URI`, `JWT_SECRET`, `MYSQL_HOST`, `MYSQL_USER`, `MYSQL_DATABASE` (y `MYSQL_PASSWORD`, `MYSQL_PORT`).
+Para las fotos: `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_PUBLIC_URL`.
+Para los correos (opcional): `BREVO_API_KEY`, `CORREO_REMITENTE`, `URL_PUBLICA`.
 
 ## Endpoints
 
-Todas las respuestas exitosas tienen la forma `{ "ok": true, "mensaje"?, "data" }` y los errores
-`{ "ok": false, "error": { "codigo", "mensaje", "detalles"? } }`.
-Las rutas protegidas exigen la cabecera `Authorization: Bearer <token>`.
+Respuestas exitosas: `{ "ok": true, "mensaje"?, "data" }` · errores: `{ "ok": false, "error": { "codigo", "mensaje", "detalles"? } }`.
+Las rutas protegidas usan la cookie de sesión `hv_sesion` (Postman la guarda sola después del login).
 
-| Método | Ruta | Acceso | Requerimiento |
+| Método | Ruta | Acceso | BD |
 |---|---|---|---|
-| GET | `/health` | Público | Estado del servicio |
-| POST | `/api/auth/registro` | Público | RF01 |
-| POST | `/api/auth/login` | Público | RF01 |
-| GET | `/api/auth/perfil` | Sesión | RF01 |
-| GET | `/api/mascotas?ciudad=` (+ `especie`, `tamano`, `sexo`, `esterilizado`, `page`, `limit`) | Público | RF02, RF03 |
-| GET | `/api/mascotas/ciudades` | Público | RF03 |
-| GET | `/api/mascotas/:id` | Público | RF02 |
-| GET | `/api/mascotas/gestion` | Administrador | RF05 |
-| POST | `/api/mascotas` | Administrador | RF05, RF09 |
-| PUT | `/api/mascotas/:id` | Administrador | RF05, RF09 |
-| PATCH | `/api/mascotas/:id/estado` | Administrador | RF05 |
-| GET | `/api/usuarios` | Administrador | RF06 |
-| PUT | `/api/usuarios/:id` | Administrador | RF06 |
-| PATCH | `/api/usuarios/:id/estado` | Administrador | RF06 |
-| POST | `/api/solicitudes` | Usuario | RF04, RF10 |
-| GET | `/api/solicitudes/mias` | Usuario | RF08 |
-| GET | `/api/solicitudes` | Administrador | RF07 |
-| PATCH | `/api/solicitudes/:id/aprobar` | Administrador | RF07, RNF02 |
-| PATCH | `/api/solicitudes/:id/rechazar` | Administrador | RF07 |
-| GET | `/api/reportes/solicitudes-por-mascota` | Administrador | Consultas con `$lookup` y `$group` |
-| GET | `/api/reportes/adopciones-por-ciudad` | Administrador | Consultas con `$match`, `$lookup` y `$group` |
-| GET | `/api/reportes/solicitudes-detalle` | Administrador | Consultas con 2 `$lookup` y `$in` |
-| GET | `/api/reportes/mascotas-por-especie` | Administrador | Consultas con `$group` y `$avg` |
+| GET | `/health` | Público | ambas |
+| POST | `/api/auth/registro` · `/api/auth/login` · `/api/auth/logout` | Público | MySQL |
+| GET | `/api/auth/sesion` (público) · `/api/auth/perfil` (sesión) | — | MySQL |
+| GET | `/api/mascotas` · `/api/mascotas/ciudades` · `/api/mascotas/:id` | Público | MongoDB |
+| GET | `/api/mascotas/gestion` | Administrador | MongoDB |
+| POST | `/api/mascotas/urls-subida` | Administrador | R2 |
+| POST · PUT · PATCH · DELETE | `/api/mascotas` · `/api/mascotas/:id` · `/api/mascotas/:id/estado` · `/api/mascotas/:id` | Administrador | MongoDB (+ MySQL y R2 al eliminar) |
+| GET · PUT · PATCH | `/api/usuarios` · `/api/usuarios/:id` · `/api/usuarios/:id/estado` | Administrador | MySQL |
+| POST · GET · DELETE | `/api/solicitudes` · `/api/solicitudes/mias` · `/api/solicitudes/:id` | Usuario | MySQL (+ MongoDB) |
+| GET · PATCH | `/api/solicitudes` · `/api/solicitudes/:id/aprobar` · `/api/solicitudes/:id/rechazar` | Administrador | MySQL (+ MongoDB) |
+| GET · PATCH · DELETE | `/api/notificaciones` · `/no-leidas` · `/leidas` · `/:id/leida` · `/:id` | Sesión | MySQL |
+| GET | `/api/reportes/solicitudes-por-mascota` · `adopciones-por-ciudad` · `solicitudes-detalle` · `mascotas-por-especie` | Administrador | ambas |
 
 ## Datos de prueba (después de `npm run cargar-datos`)
 
