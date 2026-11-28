@@ -7,6 +7,7 @@ router.use('/auth', require('./sesion'));
 router.use('/mascotas', require('./mascotas'));
 router.use('/usuarios', require('./usuarios'));
 router.use('/solicitudes', require('./solicitudes'));
+router.use('/notificaciones', require('./notificaciones'));
 router.use('/reportes', require('./reportes'));
 
 module.exports = router;

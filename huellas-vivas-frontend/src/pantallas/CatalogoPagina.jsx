@@ -89,11 +89,10 @@ export default function CatalogoPagina() {
           ) : (
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 16 }}>
               {mascotas.map((m) => {
-                const foto = m.foto_url && (m.foto_url.startsWith('data:image') || m.foto_url.startsWith('http'));
                 return (
                   <div key={m.id} className="card" style={{ cursor: 'pointer' }} onClick={() => navigate(`/mascota/${m.id}`)}>
                     <div style={{ height: 140, background: '#dbeafe', borderRadius: 8, display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 12, overflow: 'hidden' }}>
-                      {foto ? <img src={m.foto_url} alt={m.nombre} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                      {m.foto_portada ? <img src={m.foto_portada} alt={m.nombre} loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                         : <span style={{ fontSize: 36 }}>{m.especie === 'Gato' ? '🐱' : m.especie === 'Conejo' ? '🐰' : '🐶'}</span>}
                     </div>
                     <h3 style={{ margin: '0 0 4px', fontSize: 18 }}>{m.nombre}</h3>

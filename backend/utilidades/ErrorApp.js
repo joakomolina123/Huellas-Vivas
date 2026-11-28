@@ -13,6 +13,7 @@ class AppError extends Error {
   static forbidden(codigo, mensaje) { return new AppError(403, codigo, mensaje); }
   static notFound(codigo, mensaje) { return new AppError(404, codigo, mensaje); }
   static conflict(codigo, mensaje) { return new AppError(409, codigo, mensaje); }
+  static unavailable(codigo, mensaje) { return new AppError(503, codigo, mensaje); }
 }
 
 module.exports = AppError;

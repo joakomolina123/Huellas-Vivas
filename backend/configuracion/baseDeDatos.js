@@ -1,4 +1,4 @@
-// Conexión a MongoDB (Atlas) con Mongoose.
+// Conexión a la base de datos NO RELACIONAL (MongoDB Atlas) con Mongoose.
 const mongoose = require('mongoose');
 const { mongodbUri } = require('./variables');
 
@@ -8,4 +8,6 @@ async function conectarBD() {
   console.log(`Conectado a MongoDB (base: ${mongoose.connection.name})`);
 }
 
-module.exports = { conectarBD };
+const mongoConectada = () => mongoose.connection.readyState === 1;
+
+module.exports = { conectarBD, mongoConectada };

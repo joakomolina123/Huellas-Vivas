@@ -1,0 +1,12 @@
+{
+  "name": "huellas-vivas",
+  "private": true,
+  "description": "Huellas Vivas: plataforma de adopción de mascotas (backend + frontend). Comandos para Render.",
+  "engines": {
+    "node": "22.x"
+  },
+  "scripts": {
+    "build": "npm install --prefix backend && npm install --prefix huellas-vivas-frontend --include=dev && npm run build --prefix huellas-vivas-frontend",
+    "start": "npm start --prefix backend"
+  }
+}
