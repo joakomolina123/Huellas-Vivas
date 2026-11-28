@@ -1,25 +1,37 @@
-// Exige un token JWT válido en la cabecera "Authorization: Bearer <token>".
-// Además consulta al usuario en la BD: si fue suspendido, pierde el acceso al instante.
+// Exige una sesión válida. El token JWT viaja en la cookie httpOnly "hv_sesion"
+// (el navegador la envía solo; JavaScript no la puede leer).
+// Con el "sub" del token se busca al usuario en la BASE DE DATOS RELACIONAL (MySQL):
+// si ya no existe o fue suspendido, pierde el acceso al instante aunque el token no haya vencido.
 const jwt = require('jsonwebtoken');
 const { jwtSecret } = require('../configuracion/variables');
 const Usuario = require('../modelos/Usuario');
 const AppError = require('../utilidades/ErrorApp');
+const { leerCookieSesion, borrarCookieSesion } = require('../utilidades/cookieSesion');
 
-async function autenticar(req, res, next) {
-  const [tipo, token] = (req.headers.authorization || '').split(' ');
-  if (tipo !== 'Bearer' || !token) {
-    throw AppError.unauthorized('TOKEN_REQUERIDO', 'Debes iniciar sesión para realizar esta acción');
-  }
-
-  const payload = jwt.verify(token, jwtSecret); // si falla, errores.js lo traduce a 401
-  const usuario = await Usuario.findById(payload.sub);
+// Devuelve el usuario dueño del token o lanza el error correspondiente
+async function usuarioDelToken(token) {
+  const payload = jwt.verify(token, jwtSecret, { algorithms: ['HS256'] }); // si falla => 401
+  const usuario = await Usuario.buscarPorId(Number(payload.sub));
   if (!usuario) throw AppError.unauthorized('TOKEN_INVALIDO', 'La sesión ya no es válida');
   if (!usuario.activo) {
     throw AppError.forbidden('USUARIO_SUSPENDIDO', 'Tu cuenta está suspendida. Contacta al refugio');
   }
+  return usuario;
+}
 
-  req.usuario = usuario;
+async function autenticar(req, res, next) {
+  const token = leerCookieSesion(req);
+  if (!token) {
+    throw AppError.unauthorized('TOKEN_REQUERIDO', 'Debes iniciar sesión para realizar esta acción');
+  }
+  try {
+    req.usuario = await usuarioDelToken(token);
+  } catch (error) {
+    borrarCookieSesion(res); // una cookie inválida o de una cuenta suspendida se descarta
+    throw error;
+  }
   next();
 }
 
 module.exports = autenticar;
+module.exports.usuarioDelToken = usuarioDelToken;
