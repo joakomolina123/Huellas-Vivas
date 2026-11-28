@@ -7,24 +7,41 @@ function rutaNoEncontrada(req, res, next) {
   next(AppError.notFound('RUTA_NO_ENCONTRADA', `La ruta ${req.method} ${req.originalUrl} no existe`));
 }
 
-// Un índice único de MongoDB se violó (código 11000): se traduce según el campo.
-function traducirDuplicado(err) {
-  const campos = Object.keys(err.keyPattern || {});
-  if (campos.includes('correo')) return AppError.conflict('CORREO_DUPLICADO', 'Ya existe una cuenta con ese correo');
-  if (campos.includes('rut')) return AppError.conflict('RUT_DUPLICADO', 'Ya existe una cuenta con ese RUT');
-  if (campos.includes('usuario') && campos.includes('mascota')) {
+// MySQL: se violó un índice UNIQUE. El nombre del índice dice cuál fue.
+function traducirDuplicadoSQL(err) {
+  const texto = String(err.sqlMessage || err.message || '');
+  if (texto.includes('uq_usuario_correo')) return AppError.conflict('CORREO_DUPLICADO', 'Ya existe una cuenta con ese correo');
+  if (texto.includes('uq_usuario_rut')) return AppError.conflict('RUT_DUPLICADO', 'Ya existe una cuenta con ese RUT');
+  if (texto.includes('uq_solicitud_pendiente')) {
     return AppError.conflict('SOLICITUD_DUPLICADA', 'Ya tienes una solicitud pendiente para esta mascota');
   }
-  if (campos.includes('mascota')) {
+  if (texto.includes('uq_solicitud_aprobada')) {
     return AppError.conflict('MASCOTA_YA_ADOPTADA', 'Esta mascota ya tiene una adopción aprobada');
   }
   return AppError.conflict('REGISTRO_DUPLICADO', 'Ya existe un registro con esos datos');
 }
 
-// Convierte errores de Mongoose, JWT y Express en AppError. Devuelve null si es desconocido.
+const ERRORES_DE_CONEXION = new Set([
+  'ECONNREFUSED', 'ETIMEDOUT', 'ENOTFOUND', 'ECONNRESET', 'PROTOCOL_CONNECTION_LOST', 'ER_ACCESS_DENIED_ERROR',
+]);
+
+// Convierte errores de MySQL, Mongoose, JWT y Express en AppError. Devuelve null si es desconocido.
 function traducir(err) {
   if (err instanceof AppError) return err;
 
+  // --- MySQL (mysql2) ---
+  if (err.code === 'ER_DUP_ENTRY') return traducirDuplicadoSQL(err);
+  if (err.code === 'ER_NO_REFERENCED_ROW_2' || err.code === 'ER_NO_REFERENCED_ROW') {
+    return AppError.conflict('REFERENCIA_INVALIDA', 'El registro relacionado no existe');
+  }
+  if (err.code === 'ER_ROW_IS_REFERENCED_2' || err.code === 'ER_ROW_IS_REFERENCED') {
+    return AppError.conflict('REGISTRO_EN_USO', 'No se puede eliminar: otros registros dependen de este');
+  }
+  if (ERRORES_DE_CONEXION.has(err.code)) {
+    return AppError.unavailable('BD_NO_DISPONIBLE', 'La base de datos no está disponible en este momento');
+  }
+
+  // --- MongoDB (Mongoose) ---
   if (err.name === 'ValidationError' && err.errors) {
     const detalles = Object.values(err.errors).map((e) => ({ campo: e.path, mensaje: e.message }));
     return AppError.badRequest('DATOS_INVALIDOS', 'Hay datos inválidos en la solicitud', detalles);
@@ -32,8 +49,9 @@ function traducir(err) {
   if (err.name === 'CastError') {
     return AppError.badRequest('DATOS_INVALIDOS', `El valor del campo "${err.path}" no es válido`);
   }
-  if (err.code === 11000) return traducirDuplicado(err);
+  if (err.code === 11000) return AppError.conflict('REGISTRO_DUPLICADO', 'Ya existe un registro con esos datos');
 
+  // --- JWT ---
   if (err.name === 'TokenExpiredError') {
     return AppError.unauthorized('TOKEN_EXPIRADO', 'Tu sesión expiró. Inicia sesión nuevamente');
   }
@@ -41,6 +59,7 @@ function traducir(err) {
     return AppError.unauthorized('TOKEN_INVALIDO', 'La sesión no es válida. Inicia sesión nuevamente');
   }
 
+  // --- Express ---
   if (err.type === 'entity.parse.failed') {
     return AppError.badRequest('JSON_INVALIDO', 'El cuerpo de la petición no es un JSON válido');
   }
@@ -55,7 +74,7 @@ function traducir(err) {
 function manejarErrores(err, req, res, next) {
   const error = traducir(err);
   if (error) {
-    const cuerpo = { codigo: error.codigo, mensaje: error.mensaje };
+    const cuerpo = { codigo: error.codigo, mensaje: error.message };
     if (error.detalles) cuerpo.detalles = error.detalles;
     return res.status(error.status).json({ ok: false, error: cuerpo });
   }
@@ -68,4 +87,4 @@ function manejarErrores(err, req, res, next) {
   });
 }
 
-module.exports = { rutaNoEncontrada, manejarErrores };
+module.exports = { rutaNoEncontrada, manejarErrores, traducir };
