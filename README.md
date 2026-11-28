@@ -5,7 +5,7 @@ Proyecto del curso ICI324 Bases de Datos y Programación Web · Universidad de V
 
 **Equipo (Grupo 12):** Máximo Torrijo · Joaquín Molina · Ignacio Jorquera
 
-**Sitio publicado:** _(pegar aquí la URL de Render)_
+**Sitio publicado:** https://huellas-vivas-api.onrender.com
 
 ## Arquitectura
 
